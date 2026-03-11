@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>EmCoin - Crypto & P2P Market</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        neon: { 400: '#38bdf8', 500: '#0ea5e9', 600: '#0284c7' },
+                        dark: { bg: '#020617', surface: '#0f172a', border: '#1e293b' }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap');
+        
+        body { 
+            background-color: #020617; 
+            color: #f1f5f9; 
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        #app-container { max-width: 450px; margin: 0 auto; min-height: 100vh; position: relative; }
+        .hidden-view { display: none !important; }
+        
+        .glass-card { 
+            background: rgba(15, 23, 42, 0.6); 
+            backdrop-filter: blur(12px); 
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .btn-primary { background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%); transition: all 0.2s; }
+        .btn-success { background: linear-gradient(135deg, #10b981 0%, #059669 100%); }
+        .btn-danger { background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); }
+        .btn-shop { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); }
+        .btn-disabled { opacity: 0.5; pointer-events: none; filter: grayscale(1); }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fade { animation: fadeIn 0.3s ease forwards; }
+
+        #toast-container { position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%); z-index: 1000; width: 90%; max-width: 380px; }
+        .toast { padding: 1rem; border-radius: 12px; margin-bottom: 0.5rem; background: #0f172a; border: 1px solid #1e293b; display: flex; align-items: center; gap: 10px; animation: slideUp 0.3s ease; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.5); }
+        @keyframes slideUp { from { transform: translateY(10px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+        .price-up { color: #10b981; }
+        .price-down { color: #ef4444; }
+
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 10px; }
+    </style>
+</head>
+<body class="antialiased">
+
+    <div id="app-container" class="flex flex-col min-h-screen">
+        <div id="toast-container"></div>
+
+        <!-- AUTH VIEW -->
+        <div id="view-auth" class="flex-1 flex flex-col justify-center px-8 py-12 hidden-view animate-fade">
+            <div class="text-center mb-10">
+                <div class="inline-flex p-4 rounded-2xl glass-card mb-4 text-neon-400 shadow-[0_0_20px_rgba(14,165,233,0.15)]">
+                    <i data-lucide="shield" class="w-10 h-10"></i>
+                </div>
+                <h1 class="text-3xl font-extrabold text-white tracking-tight">EmCoin<span class="text-neon-400">.</span></h1>
+            </div>
+
+            <div class="glass-card p-1.5 rounded-2xl mb-8 flex border border-white/5">
+                <button id="tab-login" class="flex-1 py-2.5 text-sm font-bold rounded-xl transition-all bg-neon-500 text-white">Вход</button>
+                <button id="tab-register" class="flex-1 py-2.5 text-sm font-bold rounded-xl transition-all text-slate-400">Создать</button>
+            </div>
+
+            <form id="auth-form" class="space-y-4">
+                <input type="email" id="email" class="w-full bg-slate-900/50 border border-slate-800 p-4 rounded-xl text-sm outline-none focus:border-neon-500/50" placeholder="Email" required>
+                <input type="password" id="password" class="w-full bg-slate-900/50 border border-slate-800 p-4 rounded-xl text-sm outline-none focus:border-neon-500/50" placeholder="Пароль" required>
+                <button type="submit" class="w-full btn-primary py-4 rounded-xl font-bold text-white shadow-lg mt-4">Продолжить</button>
+            </form>
+        </div>
+
+        <!-- ONBOARDING VIEW -->
+        <div id="view-onboarding" class="flex-1 flex flex-col justify-center px-8 py-12 hidden-view animate-fade">
+            <div class="glass-card p-8 rounded-3xl text-center">
+                <h2 class="text-xl font-bold text-white mb-2">Создание профиля</h2>
+                <p class="text-slate-400 text-sm mb-6">Придумайте свой уникальный никнейм</p>
+                <form id="onboarding-form" class="space-y-4">
+                    <div class="relative">
+                        <span class="absolute left-4 top-1/2 -translate-y-1/2 text-neon-400 font-bold">@</span>
+                        <input type="text" id="username" class="w-full bg-slate-900 border border-slate-800 p-4 pl-9 rounded-xl text-sm font-bold outline-none" placeholder="nick" required>
+                    </div>
+                    <button type="submit" class="w-full btn-primary py-4 rounded-xl font-bold text-white">Начать</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- DASHBOARD VIEW -->
+        <div id="view-dashboard" class="flex-1 flex flex-col hidden-view animate-fade">
+            <header class="p-6 pt-8 flex justify-between items-center">
+                <div class="flex items-center gap-3">
+                    <span class="font-bold text-lg tracking-widest text-slate-400 uppercase">EmCoin</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="nav-shop" class="bg-yellow-500/10 text-yellow-500 px-4 py-2.5 rounded-xl text-xs font-bold border border-yellow-500/20 flex items-center gap-1.5">
+                        <i data-lucide="shopping-bag" class="w-4 h-4"></i> Биржа
+                    </button>
+                    <button id="nav-crypto" class="bg-purple-500/10 text-purple-400 px-4 py-2.5 rounded-xl text-xs font-bold border border-purple-500/20 flex items-center gap-1.5">
+                        <i data-lucide="trending-up" class="w-4 h-4"></i> NVC
+                    </button>
+                    <button id="logout-btn" class="w-10 h-10 flex items-center justify-center rounded-xl bg-slate-900/50 text-slate-500 border border-white/5">
+                        <i data-lucide="log-out" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </header>
+            
+            <main class="p-6 space-y-6">
+                <!-- Balance Card -->
+                <div class="glass-card p-8 rounded-[2.5rem] border-neon-500/20 shadow-[0_20px_40px_-15px_rgba(0,0,0,0.5)] relative overflow-hidden">
+                    <div class="absolute -right-10 -top-10 w-40 h-40 bg-neon-500/10 blur-[50px] rounded-full"></div>
+                    
+                    <p class="text-[10px] font-bold uppercase tracking-widest mb-3 text-slate-400" id="user-display">@USER</p>
+                    <div class="flex items-baseline gap-2">
+                        <h2 class="text-5xl font-extrabold text-white tracking-tight" id="balance-display">0.00</h2>
+                        <span class="text-neon-400 font-bold text-sm uppercase">EMC</span>
+                    </div>
+                    
+                    <button id="show-tx-btn" class="w-full btn-primary py-4 rounded-2xl flex items-center justify-center gap-2 font-bold text-sm mt-10">
+                        <i data-lucide="send" class="w-4 h-4"></i> Перевести
+                    </button>
+                </div>
+
+                <!-- Transaction Modal -->
+                <div id="tx-modal" class="glass-card p-6 rounded-2xl space-y-3 hidden-view animate-fade border-white/10">
+                    <div class="flex justify-between items-center mb-1">
+                        <h3 class="font-bold text-sm text-white">Перевод средств</h3>
+                        <button id="close-tx-btn" class="text-slate-500"><i data-lucide="x" class="w-4 h-4"></i></button>
+                    </div>
+                    <div class="space-y-2">
+                        <input type="text" id="tx-to" class="w-full bg-slate-950 p-3.5 rounded-lg text-sm border border-white/5 outline-none focus:border-neon-500/30" placeholder="Получатель (@никнейм)">
+                        <input type="number" id="tx-amount" class="w-full bg-slate-950 p-3.5 rounded-lg text-sm border border-white/5 outline-none focus:border-neon-500/30" placeholder="Сумма EMC">
+                        <button id="do-tx-btn" class="w-full btn-primary py-3.5 rounded-lg font-bold text-sm mt-1">Подтвердить</button>
+                    </div>
+                </div>
+
+                <!-- History Section -->
+                <div>
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em]">История операций</h3>
+                    </div>
+                    <div id="tx-history" class="space-y-3 pb-24"></div>
+                </div>
+            </main>
+        </div>
+
+        <!-- CRYPTO VIEW -->
+        <div id="view-crypto" class="flex-1 flex flex-col hidden-view animate-fade">
+            <header class="p-6 pt-8 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <button class="back-btn text-slate-400"><i data-lucide="arrow-left" class="w-6 h-6"></i></button>
+                    <span class="font-extrabold text-xl text-purple-400">NovaCoin</span>
+                </div>
+            </header>
+            
+            <main class="p-6 space-y-6">
+                <div class="glass-card p-6 rounded-[2rem] border-purple-500/20 text-center relative overflow-hidden">
+                    <div class="absolute -left-10 -top-10 w-32 h-32 bg-purple-500/10 blur-[40px] rounded-full"></div>
+                    <p class="text-slate-500 text-[10px] font-bold uppercase mb-2">Текущий курс NVC</p>
+                    <div class="flex justify-center items-baseline gap-2">
+                        <h2 id="crypto-price" class="text-4xl font-extrabold text-white">10.00</h2>
+                        <span class="text-purple-400 font-bold text-sm">EMC</span>
+                    </div>
+                    <p id="crypto-trend" class="text-[10px] mt-2 font-bold uppercase flex justify-center items-center gap-1"></p>
+                </div>
+
+                <div class="flex gap-4">
+                    <div class="flex-1 glass-card p-4 rounded-2xl text-center">
+                        <p class="text-[9px] text-slate-500 uppercase font-bold mb-1">Баланс EMC</p>
+                        <p id="crypto-emc-bal" class="font-bold text-white text-sm">0.00</p>
+                    </div>
+                    <div class="flex-1 glass-card p-4 rounded-2xl text-center border-purple-500/10">
+                        <p class="text-[9px] text-purple-400 uppercase font-bold mb-1">Ваши NVC</p>
+                        <p id="crypto-nvc-bal" class="font-bold text-white text-sm">0</p>
+                    </div>
+                </div>
+
+                <!-- Buy Bot -->
+                <div class="glass-card p-6 rounded-2xl border-green-500/10">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="bot" class="text-green-400 w-5 h-5"></i>
+                            <h3 class="font-bold text-xs text-white uppercase tracking-wider">Buy Bot</h3>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <div class="flex justify-between text-[10px] mb-1 font-bold">
+                            <span class="text-slate-500">ЛИМИТ ДО СНА (MAX 30)</span>
+                            <span id="crypto-limit-text" class="text-white">0/30</span>
+                        </div>
+                        <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+                            <div id="crypto-limit-bar" class="bg-green-500 h-full w-0 transition-all duration-500"></div>
+                        </div>
+                    </div>
+
+                    <div id="cooldown-panel" class="hidden mb-4 p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-center">
+                        <i data-lucide="clock" class="w-5 h-5 text-red-400 mx-auto mb-1"></i>
+                        <p class="text-[10px] text-red-400 font-bold mb-1 uppercase">Бот устал. Ожидание:</p>
+                        <p id="cooldown-timer" class="text-lg font-mono font-bold text-white tracking-widest">02:00:00</p>
+                    </div>
+
+                    <div class="flex gap-2">
+                        <input type="number" id="buy-amount" class="w-full bg-slate-900 p-3.5 rounded-lg text-sm border border-white/5 outline-none focus:border-green-500/30" placeholder="Сколько купить?">
+                        <button id="btn-buy" class="btn-success px-6 rounded-lg font-bold text-white text-xs shadow-[0_4px_10px_rgba(16,185,129,0.3)]">КУПИТЬ</button>
+                    </div>
+                </div>
+
+                <!-- Sell Bot -->
+                <div class="glass-card p-6 rounded-2xl border-red-500/10">
+                    <div class="flex items-center gap-2 mb-4">
+                        <i data-lucide="bot" class="text-red-400 w-5 h-5"></i>
+                        <h3 class="font-bold text-xs text-white uppercase tracking-wider">Sell Bot</h3>
+                    </div>
+                    <div class="flex gap-2">
+                        <input type="number" id="sell-amount" class="w-full bg-slate-900 p-3.5 rounded-lg text-sm border border-white/5 outline-none focus:border-red-500/30" placeholder="Сколько продать?">
+                        <button id="btn-sell" class="btn-danger px-6 rounded-lg font-bold text-white text-xs shadow-[0_4px_10px_rgba(239,68,68,0.3)]">ПРОДАТЬ</button>
+                    </div>
+                </div>
+            </main>
+        </div>
+
+        <!-- P2P MARKET VIEW -->
+        <div id="view-shop" class="flex-1 flex flex-col hidden-view animate-fade">
+            <header class="p-6 pt-8 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <button class="back-btn text-slate-400"><i data-lucide="arrow-left" class="w-6 h-6"></i></button>
+                    <span class="font-extrabold text-xl text-yellow-500">Биржа ников</span>
+                </div>
+                <div class="bg-slate-900/80 px-3 py-1.5 rounded-lg border border-white/5 flex items-center gap-1.5">
+                    <span id="shop-balance" class="font-bold text-sm text-white">0.00</span>
+                    <span class="text-[10px] text-neon-400 font-bold uppercase">EMC</span>
+                </div>
+            </header>
+            
+            <main class="p-6 space-y-6 pb-20">
+                <!-- Sell Form -->
+                <div class="glass-card p-5 rounded-2xl border-yellow-500/20 shadow-[0_10px_30px_-15px_rgba(245,158,11,0.2)]">
+                    <h3 class="font-bold text-sm text-white mb-1">Продать текущий ник</h3>
+                    <p class="text-[10px] text-slate-400 mb-4 uppercase tracking-widest">Ваш ник сейчас: <span id="current-sell-name" class="text-yellow-400 font-bold ml-1"></span></p>
+                    
+                    <div id="sell-form-container" class="space-y-3">
+                        <div class="flex gap-2">
+                            <input type="number" id="market-sell-price" class="flex-1 bg-slate-900 p-3 rounded-xl text-sm border border-white/5 outline-none focus:border-yellow-500/30" placeholder="Цена (EMC)">
+                            <div class="bg-slate-800 flex items-center px-4 rounded-xl text-xs font-bold text-slate-400">EMC</div>
+                        </div>
+                        <input type="text" id="market-sell-newname" class="w-full bg-slate-900 p-3 rounded-xl text-sm border border-white/5 outline-none focus:border-yellow-500/30" placeholder="Придумайте себе новый ник взамен">
+                        <button id="btn-market-sell" class="w-full btn-shop py-3.5 rounded-xl font-bold text-sm text-white shadow-lg mt-2">Выставить на биржу</button>
+                    </div>
+                    
+                    <div id="sell-limit-msg" class="hidden py-4 text-center">
+                        <i data-lucide="alert-triangle" class="w-6 h-6 text-red-400 mx-auto mb-2"></i>
+                        <p class="text-xs text-red-400 font-bold uppercase">Достигнут лимит лотов (5/5)</p>
+                    </div>
+                </div>
+
+                <!-- My Lots -->
+                <div>
+                    <div class="flex justify-between items-center mb-3">
+                        <h3 class="text-[10px] font-black text-slate-500 uppercase tracking-widest">Мои лоты на бирже</h3>
+                        <span id="my-lots-count" class="text-[10px] font-bold text-slate-400 bg-slate-800 px-2 py-1 rounded-md">0/5</span>
+                    </div>
+                    <div id="my-lots-list" class="space-y-2">
+                        <!-- Generates via JS -->
+                    </div>
+                </div>
+
+                <!-- Market Feed -->
+                <div class="pt-2 border-t border-white/5">
+                    <h3 class="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-4">Лента рынка</h3>
+                    <div id="market-feed" class="space-y-3">
+                        <!-- Generates via JS -->
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script>
+        // --- DATA LAYER ---
+        const DB = {
+            users: () => JSON.parse(localStorage.getItem('em_users')) || [],
+            saveUsers: (d) => localStorage.setItem('em_users', JSON.stringify(d)),
+            txs: () => JSON.parse(localStorage.getItem('em_txs')) || [],
+            saveTxs: (d) => localStorage.setItem('em_txs', JSON.stringify(d)),
+            crypto: () => JSON.parse(localStorage.getItem('em_crypto_state')) || { price: 10.00, trend: 'same' },
+            saveCrypto: (d) => localStorage.setItem('em_crypto_state', JSON.stringify(d)),
+            market: () => JSON.parse(localStorage.getItem('em_market')) || [],
+            saveMarket: (d) => localStorage.setItem('em_market', JSON.stringify(d)),
+            getSession: () => localStorage.getItem('em_session'),
+            setSession: (id) => localStorage.setItem('em_session', id),
+            clearSession: () => localStorage.removeItem('em_session')
+        };
+
+        let cryptoTimer, cooldownTimer;
+
+        // --- UI CORE ---
+        function showView(key) {
+            document.querySelectorAll('[id^="view-"]').forEach(v => v.classList.add('hidden-view'));
+            const view = document.getElementById('view-' + key);
+            if (view) view.classList.remove('hidden-view');
+            lucide.createIcons();
+        }
+
+        function toast(msg, type = 'success') {
+            const t = document.createElement('div');
+            t.className = `toast ${type === 'success' ? 'text-neon-400' : 'text-red-400'}`;
+            t.innerHTML = `<i data-lucide="${type === 'success' ? 'check-circle' : 'alert-circle'}" class="w-5 h-5"></i><span class="text-sm font-semibold">${msg}</span>`;
+            document.getElementById('toast-container').appendChild(t);
+            lucide.createIcons();
+            setTimeout(() => t.remove(), 3000);
+        }
+
+        function getMe() {
+            const sid = DB.getSession();
+            return DB.users().find(u => u.id === sid);
+        }
+
+        function saveMe(user) {
+            const users = DB.users();
+            const idx = users.findIndex(u => u.id === user.id);
+            users[idx] = user;
+            DB.saveUsers(users);
+        }
+
+        function isNameTaken(name) {
+            name = name.toLowerCase().replace('@','');
+            const inUsers = DB.users().some(u => u.username === name);
+            const inMarket = DB.market().some(l => l.username === name);
+            return inUsers || inMarket;
+        }
+
+        function migrateTxs(oldName, newName) {
+            const txs = DB.txs();
+            txs.forEach(t => {
+                if (t.from === oldName) t.from = newName;
+                if (t.to === oldName) t.to = newName;
+            });
+            DB.saveTxs(txs);
+        }
+
+        // --- AUTH ---
+        let isLogin = true;
+        document.getElementById('tab-login').onclick = () => { isLogin = true; updateTabs(); };
+        document.getElementById('tab-register').onclick = () => { isLogin = false; updateTabs(); };
+
+        function updateTabs() {
+            document.getElementById('tab-login').className = isLogin ? 'flex-1 py-2.5 text-sm font-bold rounded-xl bg-neon-500 text-white' : 'flex-1 py-2.5 text-sm font-bold rounded-xl text-slate-400';
+            document.getElementById('tab-register').className = !isLogin ? 'flex-1 py-2.5 text-sm font-bold rounded-xl bg-neon-500 text-white' : 'flex-1 py-2.5 text-sm font-bold rounded-xl text-slate-400';
+        }
+
+        document.getElementById('auth-form').onsubmit = (e) => {
+            e.preventDefault();
+            const email = document.getElementById('email').value.trim().toLowerCase();
+            const pass = document.getElementById('password').value;
+            const users = DB.users();
+            const existing = users.find(u => u.email === email);
+
+            if (isLogin) {
+                if (!existing || existing.password !== pass) return toast('Неверные данные', 'error');
+                DB.setSession(existing.id);
+            } else {
+                if (existing) return toast('Email занят', 'error');
+                const newUser = { 
+                    id: Date.now().toString(), 
+                    email, 
+                    password: pass, 
+                    username: null, 
+                    balance: 15.00, // СТАРТОВЫЙ БАЛАНС
+                    nvc: 0,
+                    nvcLimit: 0,
+                    nvcCooldown: 0
+                };
+                users.push(newUser);
+                DB.saveUsers(users);
+                DB.setSession(newUser.id);
+            }
+            init();
+        };
+
+        document.getElementById('onboarding-form').onsubmit = (e) => {
+            e.preventDefault();
+            const name = document.getElementById('username').value.trim().toLowerCase().replace('@','');
+            if (name.length < 3) return toast('Минимум 3 символа', 'error');
+            if (isNameTaken(name)) return toast('Никнейм уже занят', 'error');
+            
+            const user = getMe();
+            user.username = name;
+            saveMe(user);
+            init();
+        };
+
+        // --- DASHBOARD ---
+        function renderDash() {
+            const user = getMe();
+            if (!user) return logout();
+            
+            const userDisplay = document.getElementById('user-display');
+            userDisplay.innerText = `@${user.username}`;
+            
+            document.getElementById('balance-display').innerText = user.balance.toFixed(2);
+            
+            const txs = DB.txs().filter(t => t.from === user.username || t.to === user.username).reverse();
+            const container = document.getElementById('tx-history');
+            
+            if (!txs.length) {
+                container.innerHTML = '<div class="py-10 text-center opacity-30"><i data-lucide="inbox" class="w-10 h-10 mx-auto mb-2"></i><p class="text-[10px] text-white font-bold uppercase tracking-widest">Нет операций</p></div>';
+            } else {
+                container.innerHTML = '';
+                txs.forEach(t => {
+                    const isOut = t.from === user.username;
+                    const otherName = isOut ? t.to : t.from;
+
+                    container.innerHTML += `
+                    <div class="glass-card p-4 rounded-xl flex justify-between items-center animate-fade border-white/5">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-slate-900/80 flex items-center justify-center border border-white/5 ${isOut ? 'text-slate-500' : 'text-neon-400'}">
+                                <i data-lucide="${isOut ? 'arrow-up-right' : 'arrow-down-left'}" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <p class="text-xs font-bold text-slate-300">@${otherName}</p>
+                                <p class="text-[9px] text-slate-500 uppercase font-bold mt-0.5">${new Date(t.date).toLocaleDateString()}</p>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-sm font-black ${isOut ? 'text-white' : 'text-neon-400'}">${isOut ? '-' : '+'}${t.amount.toFixed(2)}</span>
+                            <p class="text-[8px] text-slate-600 font-bold uppercase tracking-widest">EMC</p>
+                        </div>
+                    </div>`;
+                });
+            }
+            lucide.createIcons();
+        }
+
+        document.getElementById('do-tx-btn').onclick = () => {
+            const to = document.getElementById('tx-to').value.trim().replace('@','').toLowerCase();
+            const amount = parseFloat(document.getElementById('tx-amount').value);
+            const user = getMe();
+            const users = DB.users();
+            const targetIdx = users.findIndex(u => u.username === to);
+
+            if (targetIdx === -1) return toast('Получатель не найден', 'error');
+            if (targetIdx === users.findIndex(u=>u.id === user.id)) return toast('Нельзя себе', 'error');
+            if (isNaN(amount) || amount <= 0) return toast('Некорректная сумма', 'error');
+            if (amount > user.balance) return toast('Недостаточно средств', 'error');
+
+            user.balance -= amount;
+            users[targetIdx].balance += amount;
+            saveMe(user);
+            DB.saveUsers(users);
+            
+            const txs = DB.txs();
+            txs.push({ from: user.username, to, amount, date: Date.now() });
+            DB.saveTxs(txs);
+            
+            toast('Перевод выполнен');
+            document.getElementById('tx-modal').classList.add('hidden-view');
+            document.getElementById('tx-to').value = '';
+            document.getElementById('tx-amount').value = '';
+            renderDash();
+        };
+
+        // --- P2P MARKET ---
+        function renderShop() {
+            const user = getMe();
+            if (!user) return;
+            
+            document.getElementById('shop-balance').innerText = user.balance.toFixed(2);
+            document.getElementById('current-sell-name').innerText = `@${user.username}`;
+            
+            const market = DB.market();
+            const myLots = market.filter(l => l.sellerId === user.id);
+            const otherLots = market.filter(l => l.sellerId !== user.id).reverse();
+            
+            document.getElementById('my-lots-count').innerText = `${myLots.length}/5`;
+            if (myLots.length >= 5) {
+                document.getElementById('sell-form-container').classList.add('hidden');
+                document.getElementById('sell-limit-msg').classList.remove('hidden');
+            } else {
+                document.getElementById('sell-form-container').classList.remove('hidden');
+                document.getElementById('sell-limit-msg').classList.add('hidden');
+            }
+            
+            const myLotsContainer = document.getElementById('my-lots-list');
+            if (!myLots.length) {
+                myLotsContainer.innerHTML = '<div class="p-4 rounded-xl border border-dashed border-white/10 text-center text-xs font-bold text-slate-500">У вас нет активных лотов</div>';
+            } else {
+                myLotsContainer.innerHTML = myLots.map(l => `
+                    <div class="glass-card p-3 rounded-xl flex justify-between items-center border-white/5">
+                        <div class="flex flex-col">
+                            <span class="text-sm font-bold text-white">@${l.username}</span>
+                            <span class="text-[10px] text-yellow-500 font-bold uppercase">${l.price} EMC</span>
+                        </div>
+                        <button onclick="cancelLot(${l.id})" class="bg-red-500/10 text-red-400 px-3 py-2 rounded-lg text-xs font-bold hover:bg-red-500/20 transition-colors border border-red-500/10">Снять</button>
+                    </div>
+                `).join('');
+            }
+            
+            const feedContainer = document.getElementById('market-feed');
+            if (!otherLots.length) {
+                feedContainer.innerHTML = '<div class="py-10 text-center opacity-30"><i data-lucide="store" class="w-10 h-10 mx-auto mb-2 text-slate-400"></i><p class="text-[10px] text-white font-bold uppercase tracking-widest">Биржа пуста</p></div>';
+            } else {
+                feedContainer.innerHTML = otherLots.map(l => `
+                    <div class="glass-card p-4 rounded-2xl flex justify-between items-center border-white/5 relative overflow-hidden group">
+                        <div class="absolute -right-10 -top-10 w-24 h-24 bg-yellow-500/5 blur-[30px] rounded-full"></div>
+                        <div>
+                            <p class="text-lg font-black text-white tracking-tight">@${l.username}</p>
+                            <p class="text-[9px] text-slate-500 font-bold uppercase mt-1">Опубликовано игроком</p>
+                        </div>
+                        <button onclick="buyLot(${l.id})" class="btn-shop px-5 py-2.5 rounded-xl font-bold text-white shadow-lg flex flex-col items-center">
+                            <span class="text-xs">КУПИТЬ</span>
+                            <span class="text-[10px] opacity-80 mt-0.5">${l.price} EMC</span>
+                        </button>
+                    </div>
+                `).join('');
+            }
+            lucide.createIcons();
+        }
+
+        document.getElementById('btn-market-sell').onclick = () => {
+            const price = parseFloat(document.getElementById('market-sell-price').value);
+            const newNameRaw = document.getElementById('market-sell-newname').value.trim();
+            const newName = newNameRaw.toLowerCase().replace('@','');
+            
+            if (isNaN(price) || price <= 0) return toast('Укажите корректную цену', 'error');
+            if (newName.length < 3) return toast('Новый ник должен быть от 3 символов', 'error');
+            if (isNameTaken(newName)) return toast('Этот новый ник уже кем-то занят', 'error');
+            
+            const user = getMe();
+            const market = DB.market();
+            if (market.filter(l => l.sellerId === user.id).length >= 5) return toast('Достигнут лимит 5 лотов', 'error');
+            
+            const oldName = user.username;
+            
+            market.push({
+                id: Date.now(),
+                sellerId: user.id,
+                username: oldName,
+                price: price,
+                date: Date.now()
+            });
+            DB.saveMarket(market);
+            
+            migrateTxs(oldName, newName);
+            user.username = newName;
+            saveMe(user);
+            
+            toast('Ник выставлен на продажу!');
+            document.getElementById('market-sell-price').value = '';
+            document.getElementById('market-sell-newname').value = '';
+            renderShop();
+            renderDash();
+        };
+
+        window.cancelLot = (lotId) => {
+            const user = getMe();
+            const market = DB.market();
+            const lotIndex = market.findIndex(l => l.id === lotId);
+            
+            if (lotIndex === -1) return toast('Лот не найден', 'error');
+            const lot = market[lotIndex];
+            if (lot.sellerId !== user.id) return toast('Это не ваш лот', 'error');
+            
+            const oldActiveName = user.username;
+            const restoredName = lot.username;
+            
+            migrateTxs(oldActiveName, restoredName);
+            user.username = restoredName;
+            saveMe(user);
+            
+            market.splice(lotIndex, 1);
+            DB.saveMarket(market);
+            
+            toast(`Лот снят. Вы снова @${restoredName}`);
+            renderShop();
+            renderDash();
+        };
+
+        window.buyLot = (lotId) => {
+            const user = getMe();
+            const market = DB.market();
+            const lotIndex = market.findIndex(l => l.id === lotId);
+            
+            if (lotIndex === -1) return toast('Лот уже продан или не найден', 'error');
+            const lot = market[lotIndex];
+            
+            if (user.balance < lot.price) return toast('Недостаточно EMC', 'error');
+            
+            const users = DB.users();
+            const sellerIndex = users.findIndex(u => u.id === lot.sellerId);
+            if (sellerIndex !== -1) {
+                users[sellerIndex].balance += lot.price;
+                DB.saveUsers(users);
+            }
+            
+            user.balance -= lot.price;
+            const oldActiveName = user.username;
+            const boughtName = lot.username;
+            
+            migrateTxs(oldActiveName, boughtName);
+            user.username = boughtName;
+            saveMe(user); 
+            
+            market.splice(lotIndex, 1);
+            DB.saveMarket(market);
+            
+            toast(`Успешно! Ваш новый ник @${boughtName}`);
+            renderShop();
+            renderDash();
+        };
+
+        // --- CRYPTO (NOVACOIN) LOGIC ---
+        function updateCryptoPrice() {
+            const state = DB.crypto();
+            const rand = Math.random();
+            
+            if (rand < 0.07) {
+                // 7% шанс: Взлет (до +0.5)
+                state.trend = 'up';
+                state.price += (Math.random() * 0.5);
+            } else if (rand < 0.12) {
+                // 5% шанс: Падение (до -1.2)
+                state.trend = 'down';
+                state.price -= (Math.random() * 1.2);
+            } else {
+                // 88% шанс: Остается на месте
+                state.trend = 'same';
+            }
+            
+            if (state.price < 1) state.price = 1; // Защита от падения ниже 1 EMC
+            DB.saveCrypto(state);
+            
+            // Обновляем визуал, только если мы сейчас находимся на вкладке крипты
+            if (!document.getElementById('view-crypto').classList.contains('hidden-view')) {
+                renderCryptoPriceUI();
+                updateCryptoUI();
+            }
+        }
+
+        function renderCryptoPriceUI() {
+            const state = DB.crypto();
+            const priceEl = document.getElementById('crypto-price');
+            const trendEl = document.getElementById('crypto-trend');
+            
+            priceEl.innerText = state.price.toFixed(2);
+            
+            if (state.trend === 'up') {
+                priceEl.className = 'text-4xl font-extrabold transition-colors price-up';
+                trendEl.innerHTML = '<i data-lucide="trending-up" class="w-3 h-3 text-green-400"></i><span class="text-green-400">Взлет</span>';
+            } else if (state.trend === 'down') {
+                priceEl.className = 'text-4xl font-extrabold transition-colors price-down';
+                trendEl.innerHTML = '<i data-lucide="trending-down" class="w-3 h-3 text-red-400"></i><span class="text-red-400">Падение</span>';
+            } else {
+                priceEl.className = 'text-4xl font-extrabold transition-colors text-white';
+                trendEl.innerHTML = '<i data-lucide="minus" class="w-3 h-3 text-slate-400"></i><span class="text-slate-400">Стабилен</span>';
+            }
+            lucide.createIcons();
+        }
+
+        function updateCryptoUI() {
+            const user = getMe();
+            if (!user) return;
+            
+            document.getElementById('crypto-emc-bal').innerText = user.balance.toFixed(2);
+            document.getElementById('crypto-nvc-bal').innerText = user.nvc || 0;
+            
+            const now = Date.now();
+            if (user.nvcCooldown && now >= user.nvcCooldown) {
+                user.nvcLimit = 0;
+                user.nvcCooldown = 0;
+                saveMe(user);
+            }
+
+            const limit = user.nvcLimit || 0;
+            document.getElementById('crypto-limit-text').innerText = `${limit}/30`;
+            document.getElementById('crypto-limit-bar').style.width = `${(limit/30)*100}%`;
+            
+            if (user.nvcCooldown && now < user.nvcCooldown) {
+                document.getElementById('cooldown-panel').classList.remove('hidden');
+                document.getElementById('btn-buy').classList.add('btn-disabled');
+                
+                let diff = user.nvcCooldown - now;
+                let h = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                let m = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+                let s = Math.floor((diff % (1000 * 60)) / 1000);
+                document.getElementById('cooldown-timer').innerText = 
+                    `${h.toString().padStart(2,'0')}:${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`;
+            } else {
+                document.getElementById('cooldown-panel').classList.add('hidden');
+                document.getElementById('btn-buy').classList.remove('btn-disabled');
+            }
+        }
+
+        document.getElementById('btn-buy').onclick = () => {
+            const amount = parseInt(document.getElementById('buy-amount').value);
+            if (isNaN(amount) || amount <= 0) return toast('Укажите количество', 'error');
+            
+            const user = getMe();
+            const limit = user.nvcLimit || 0;
+            const price = DB.crypto().price;
+            const totalCost = price * amount;
+            
+            if (limit + amount > 30) return toast(`Лимит превышен. Доступно: ${30 - limit} NVC`, 'error');
+            if (user.balance < totalCost) return toast('Недостаточно EMC', 'error');
+            
+            user.balance -= totalCost;
+            user.nvc = (user.nvc || 0) + amount;
+            user.nvcLimit = limit + amount;
+            
+            if (user.nvcLimit >= 30) {
+                user.nvcCooldown = Date.now() + (2 * 60 * 60 * 1000); // 2 hours
+                toast('Бот ушел отдыхать на 2 часа.');
+            } else {
+                toast(`Успешно куплено ${amount} NVC`);
+            }
+            
+            saveMe(user);
+            updateCryptoUI();
+            document.getElementById('buy-amount').value = '';
+        };
+
+        document.getElementById('btn-sell').onclick = () => {
+            const amount = parseInt(document.getElementById('sell-amount').value);
+            if (isNaN(amount) || amount <= 0) return toast('Укажите количество', 'error');
+            
+            const user = getMe();
+            if ((user.nvc || 0) < amount) return toast('Недостаточно NVC', 'error');
+            
+            const price = DB.crypto().price;
+            user.balance += (price * amount);
+            user.nvc -= amount;
+            
+            saveMe(user);
+            toast(`Продано ${amount} NVC`);
+            updateCryptoUI();
+            document.getElementById('sell-amount').value = '';
+        };
+
+        // --- NAVIGATION & EVENTS ---
+        document.getElementById('nav-crypto').onclick = () => {
+            showView('crypto');
+            renderCryptoPriceUI(); // Просто показываем текущую цену (без накрутки)
+            updateCryptoUI();
+        };
+        
+        document.getElementById('nav-shop').onclick = () => {
+            showView('shop');
+            renderShop();
+        };
+
+        document.querySelectorAll('.back-btn').forEach(btn => {
+            btn.onclick = () => {
+                showView('dashboard');
+                renderDash();
+            }
+        });
+
+        document.getElementById('show-tx-btn').onclick = () => document.getElementById('tx-modal').classList.toggle('hidden-view');
+        document.getElementById('close-tx-btn').onclick = () => document.getElementById('tx-modal').classList.add('hidden-view');
+        
+        document.getElementById('logout-btn').onclick = () => {
+            DB.clearSession();
+            init(); // Перезапускаем init (отправит на экран входа)
+        };
+
+        function init() {
+            // Запускаем глобальные таймеры рынка, чтобы он жил своей жизнью 
+            // независимо от того, на каком мы сейчас экране
+            if (!cryptoTimer) cryptoTimer = setInterval(updateCryptoPrice, 120000); // 120 000 мс = 2 минуты
+            if (!cooldownTimer) cooldownTimer = setInterval(updateCryptoUI, 1000); // UI обновляется раз в секунду
+
+            const sid = DB.getSession();
+            if (!sid) return showView('auth');
+            
+            const user = getMe();
+            if (!user) { DB.clearSession(); return showView('auth'); }
+            if (!user.username) return showView('onboarding');
+            
+            showView('dashboard');
+            renderDash();
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
+
+
